@@ -1,6 +1,6 @@
 (() => {
   const parado = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const CLARIM = '216,162,58', SEDA = '205,185,182';
+  const CLARIM = '221,189,132', SEDA = '201,189,176', VINHO = '91,22,36';
 
   // Ajusta o canvas ao tamanho real na tela
   function medir(cv) {
@@ -34,7 +34,6 @@
     ligado = !ligado;
     if (ligado) { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); }
     botaoSom.setAttribute('aria-pressed', ligado);
-    botaoSom.textContent = ligado ? 'Desligar o som' : 'Ligar o som das cordas';
     if (ligado) [4, 3, 2, 1, 0].forEach((i, k) => setTimeout(() => puxar(i, 0.2 + k * 0.15, 1), k * 130));
   });
 
@@ -68,7 +67,7 @@
         for (let n = 1; n <= 5; n++) y += Math.sin(n * Math.PI * s.p) / (n * n) * Math.sin(n * Math.PI * x / w) * Math.cos(t * n * (30 + (4 - i) * 5)) * Math.exp(-t * n * 0.35);
         x ? c.lineTo(x, ys[i] + y * amp) : c.moveTo(0, ys[i]);
       }
-      c.lineWidth = 1.2 + (i * 0.22); c.strokeStyle = `rgba(${CLARIM},${0.62 + Math.min(0.38, amp / 14)})`; c.stroke();
+      c.lineWidth = 1.2 + (i * 0.22); c.strokeStyle = `rgba(${VINHO},${0.6 + Math.min(0.4, amp / 14)})`; c.stroke();
     });
     return viva;
   }
@@ -120,14 +119,14 @@
     const arcoH = h * (estreito ? 0.13 : 0.21), arcoW = arcoH * 0.56;
     // clarão da porta
     const raio = Math.max(w, h) * (0.16 + luz * 0.42), g = c.createRadialGradient(fx, fy - arcoH * 0.4, 0, fx, fy - arcoH * 0.4, raio);
-    g.addColorStop(0, `rgba(${CLARIM},${0.12 + luz * 0.5})`); g.addColorStop(0.3, `rgba(158,42,52,${0.07 + luz * 0.5})`); g.addColorStop(1, 'rgba(120,20,40,0)');
+    g.addColorStop(0, `rgba(${CLARIM},${0.12 + luz * 0.5})`); g.addColorStop(0.3, `rgba(150,104,48,${0.07 + luz * 0.42})`); g.addColorStop(1, 'rgba(110,76,34,0)');
     c.fillStyle = g; c.fillRect(0, 0, w, h);
     // porta em arco
     c.beginPath(); c.moveTo(fx - arcoW / 2, fy); c.lineTo(fx - arcoW / 2, fy - arcoH * 0.62);
     c.quadraticCurveTo(fx - arcoW / 2, fy - arcoH * 0.9, fx, fy - arcoH);
     c.quadraticCurveTo(fx + arcoW / 2, fy - arcoH * 0.9, fx + arcoW / 2, fy - arcoH * 0.62);
     c.lineTo(fx + arcoW / 2, fy); c.closePath();
-    c.fillStyle = `rgba(228,220,214,${0.06 + luz * 0.9})`; c.fill();
+    c.fillStyle = `rgba(244,239,230,${0.06 + luz * 0.9})`; c.fill();
     c.strokeStyle = `rgba(${CLARIM},.75)`; c.lineWidth = 1.2; c.stroke();
     // cinco linhas
     const abre = estreito ? 0.36 : 0.235;
@@ -154,8 +153,8 @@
       if (bx < ax) u = Math.min(u, (ax - larg / 2 - 10) / (ax - bx));
       const x = ax + (bx - ax) * u, y = fy + (h - fy) * u;
       c.globalAlpha = vida[i];
-      c.fillStyle = '#220A10'; c.fillRect(x - larg / 2, y - 18, larg, 34);
-      c.fillStyle = '#E4DCD6'; c.fillText(NOMES[e], x, y + 6); c.globalAlpha = 1;
+      c.fillStyle = '#14100E'; c.beginPath(); c.roundRect(x - larg / 2, y - 18, larg, 34, 17); c.fill();
+      c.fillStyle = '#F4EFE6'; c.fillText(NOMES[e], x, y + 6); c.globalAlpha = 1;
     });
   }
   let ultimo = 0;
@@ -172,14 +171,30 @@
   new IntersectionObserver(([e]) => {
     naTela = e.isIntersecting;
     if (naTela && !laco && !parado) { laco = true; ultimo = performance.now(); lerRolagem(); requestAnimationFrame(andar); }
-  }).observe(sec);
+  }, { rootMargin: '25% 0px' }).observe(sec);
 
   /* ---------- Medidas ---------- */
-  function refazer() { posicionar(); N = medir(nv); if (parado) tudoAceso(); else { lerRolagem(); nave(performance.now()); } }
+  let voltaFaixa = 0;
+  function refazer() { posicionar(); N = medir(nv); voltaFaixa = 0; if (parado) tudoAceso(); else { lerRolagem(); if (naTela) nave(performance.now()); } }
   let largura = 0;
   addEventListener('resize', () => { if (innerWidth !== largura || innerWidth > 820) { largura = innerWidth; refazer(); } });
   refazer();
   document.fonts.ready.then(refazer);
+
+  /* ---------- Foto que falhou por queda de internet: tenta de novo ---------- */
+  function insistir(img) {
+    if (img.dataset.vezes >= 3) return;
+    img.dataset.vezes = +(img.dataset.vezes || 0) + 1;
+    setTimeout(() => { img.src = img.src; }, 1500 * img.dataset.vezes);
+  }
+  addEventListener('error', e => { if (e.target instanceof HTMLImageElement) insistir(e.target); }, true);
+  document.querySelectorAll('img').forEach(i => { if (i.complete && i.src && !i.naturalWidth) insistir(i); });
+  // Baixa e prepara cada foto duas telas antes, para já estar pronta quando a pessoa chega
+  const prepara = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    prepara.unobserve(e.target); e.target.loading = 'eager'; e.target.decode().catch(() => {});
+  }), { rootMargin: '200% 0px' });
+  document.querySelectorAll('.album img,.sombra img,.tela-serie img,.casais img,.vitrine img').forEach(i => prepara.observe(i));
 
   /* ---------- Vídeos: só carregam o YouTube quando alguém toca ---------- */
   let aberto = null;
@@ -278,6 +293,22 @@
   document.getElementById('ouvir-formacao').addEventListener('click', () => { abrir(vitrine); vitrine.scrollIntoView({ block: 'nearest', behavior: parado ? 'auto' : 'smooth' }); });
   document.getElementById('usar-formacao').addEventListener('click', () => { selecao.value = F[atual].nome; escrever(); });
 
+  /* ---------- Faixa dos instrumentos: acelera com a rolagem e para sozinha segundos depois ---------- */
+  const faixa = document.querySelector('.esteira-anda');
+  if (!parado) {
+    let x = 0, yAntes = scrollY, giro = 0, vista = false, t0 = 0, mexeu = 0;
+    const passo = t => {
+      const dt = Math.min(50, t - t0); t0 = t;
+      const dy = scrollY - yAntes; yAntes = scrollY; if (dy) mexeu = t;
+      giro += (Math.max(-26, Math.min(26, dy)) - giro) * 0.09;
+      x -= dt * 0.045 * Math.max(0, Math.min(1, (4200 - (t - mexeu)) / 1200)) + giro * 0.55;
+      const volta = voltaFaixa || (voltaFaixa = faixa.scrollWidth / 3); x = ((x % volta) - volta) % volta;
+      faixa.style.transform = `translate3d(${x}px,0,0) skewX(${(-giro * 0.35).toFixed(2)}deg)`;
+      if (vista) requestAnimationFrame(passo);
+    };
+    new IntersectionObserver(([e]) => { const antes = vista; vista = e.isIntersecting; if (vista && !antes) { t0 = mexeu = performance.now(); yAntes = scrollY; requestAnimationFrame(passo); } }).observe(faixa.parentElement);
+  }
+
   /* ---------- História: o texto se preenche com a rolagem ---------- */
   const historia = document.querySelector('.historia'), termos = [...historia.children];
   if (!parado) {
@@ -326,18 +357,24 @@
       l.push(`Olá, Harmonium! ${v('nomes') ? `Aqui é ${v('nomes')}. ` : ''}Quero música ao vivo para um evento${v('Evento') ? `: ${v('Evento')}` : ''}.`, '');
       l.push(`Músicas ou estilos: ${v('Músicas') || 'quero sugestões'}`);
     } else {
-      l.push(`Olá, Harmonium! ${v('nomes') ? `Somos ${v('nomes')} e vamos` : 'Vamos'} casar e queremos o grupo na cerimônia${tipo === 'festa' ? ' e na festa' : ''}.`, '', 'Nosso programa até agora:');
-      ['Chegada dos convidados', 'Entrada dos padrinhos', 'Sua entrada', 'Bênção das alianças', 'Saída'].forEach(n => l.push(`${n === 'Sua entrada' ? 'Entrada principal' : n}: ${v(n) || 'queremos sugestões'}`));
-      if (tipo === 'festa') l.push(`Na festa: ${v('Na festa') || 'queremos sugestões'}`);
+      l.push(`Olá, Harmonium! Vamos casar e queremos o grupo na cerimônia${tipo === 'festa' ? ' e na festa' : ''}.`);
+      if (v('nomes')) l.push(`Nomes: ${v('nomes')}`);
+      const momentos = ['Chegada dos convidados', 'Entrada dos padrinhos', 'Sua entrada', 'Bênção das alianças', 'Saída'];
+      if (tipo === 'festa') momentos.push('Na festa');
+      const prontos = momentos.filter(v);
+      l.push('');
+      if (prontos.length) l.push('Músicas que já escolhemos:', ...prontos.map(n => `${n === 'Sua entrada' ? 'Entrada principal' : n}: ${v(n)}`));
+      if (prontos.length < momentos.length) l.push(prontos.length ? 'Para os outros momentos, queremos sugestões.' : 'Queremos sugestões de músicas.');
       l.push('');
     }
-    l.push(`Quem toca: ${v('formacao') || 'queremos ajuda para escolher'}`, `Local: ${v('local') || 'ainda não definido'}`, `Data: ${data || 'ainda não definida'}`, '', data ? 'Vocês têm essa data livre?' : 'Como funciona para reservar?');
+    l.push(`Quem toca: ${v('formacao') || (tipo === 'outro' ? 'preciso de ajuda para escolher' : 'queremos ajuda para escolher')}`, `Local: ${v('local') || 'ainda não definido'}`, `Data: ${data || 'ainda não definida'}`, '', data ? 'Vocês têm essa data livre?' : 'Como funciona para reservar?');
     const perto = v('data') && v('data') < seisMeses;
     aviso.hidden = !perto;
     aviso.textContent = perto ? 'Faltam menos de 6 meses, o prazo que costumamos pedir. Enviem logo para saber se a data está livre.' : '';
     return saidaMsg.textContent = l.join('\n');
   }
   folha.addEventListener('input', escrever); folha.addEventListener('change', escrever); escrever();
+  document.querySelector('[data-outro]').addEventListener('click', () => { folha.querySelector('[value=outro]').checked = true; escrever(); });
   folha.addEventListener('submit', e => {
     e.preventDefault();
     const url = 'https://wa.me/5584988623723?text=' + encodeURIComponent(escrever());
@@ -354,5 +391,5 @@
     es.forEach(e => e.isIntersecting ? esconde.add(e.target) : esconde.delete(e.target));
     zap.classList.toggle('some', esconde.size > 0);
   });
-  [abertura, document.querySelector('.cena'), sec, document.getElementById('formacoes'), document.getElementById('programa'), document.querySelector('.rodape')].forEach(x => vigia.observe(x));
+  [abertura, sec, document.getElementById('programa'), document.querySelector('.rodape')].forEach(x => vigia.observe(x));
 })();

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://miguelcamargos1607-a11y.github.io/harmonium/sitemap.xml
