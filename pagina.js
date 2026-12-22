@@ -3,8 +3,8 @@
   const CLARIM = '221,189,132', SEDA = '201,189,176', VINHO = '91,22,36';
 
   // Ajusta o canvas ao tamanho real na tela
-  function medir(cv) {
-    const r = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2);
+  function medir(cv, r = cv.getBoundingClientRect()) {
+    const d = Math.min(devicePixelRatio || 1, 2);
     cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d);
     const c = cv.getContext('2d'); c.setTransform(d, 0, 0, d, 0, 0);
     return { c, w: r.width, h: r.height };
@@ -39,12 +39,11 @@
 
   /* ---------- Abertura: cinco cordas ---------- */
   const cv = document.getElementById('cordas'), nome = document.querySelector('.nome');
-  let P = medir(cv), ys = [], rodando = false, visivel = true;
+  let P, ys = [], rodando = false, visivel = true;
   const cordas = NOTAS.map(() => ({ a: 0, p: 0.5, t0: 0 }));
-  function posicionar() {
-    P = medir(cv);
-    const topo = cv.getBoundingClientRect().top, n = nome.getBoundingClientRect();
-    const meio = n.top - topo + n.height * 0.55, vao = Math.max(24, n.height * 0.19);
+  function posicionar(r, n) {
+    P = medir(cv, r);
+    const meio = n.top - r.top + n.height * 0.55, vao = Math.max(24, n.height * 0.19);
     ys = [-2, -1, 0, 1, 2].map(k => meio + k * vao);
     desenhar(performance.now());
   }
@@ -99,7 +98,7 @@
 
   /* ---------- Corredor: as cordas viram o caminho até o altar ---------- */
   const sec = document.querySelector('.corredor'), nv = document.getElementById('nave');
-  let N = medir(nv), naTela = false, laco = false, etapa = 0;
+  let N, naTela = false, laco = false, etapa = 0, fimTexto = 0;
   const vida = [0, 0, 0, 0, 0]; let luz = 0;
   const ORDEM = [0, 4, 1, 3, 2]; // qual linha acende em cada etapa; a do meio é a última
   const NOMES = ['Piano', 'Violoncelo', 'Violino', 'Vozes', 'Clarins'];
@@ -115,8 +114,8 @@
   function nave(agora) {
     const { c, w, h } = N, estreito = w < 820, t = agora / 1000;
     c.clearRect(0, 0, w, h);
-    const fx = w * (estreito ? 0.5 : 0.68), fy = h * (estreito ? 0.55 : 0.4);
-    const arcoH = h * (estreito ? 0.13 : 0.21), arcoW = arcoH * 0.56;
+    const fx = w * (estreito ? 0.5 : 0.68), arcoH = h * (estreito ? 0.13 : 0.21), arcoW = arcoH * 0.56;
+    const fy = estreito ? Math.min(h * 0.68, Math.max(h * 0.55, fimTexto + 18 + arcoH)) : h * 0.4; // a porta nunca encosta no texto
     // clarão da porta
     const raio = Math.max(w, h) * (0.16 + luz * 0.42), g = c.createRadialGradient(fx, fy - arcoH * 0.4, 0, fx, fy - arcoH * 0.4, raio);
     g.addColorStop(0, `rgba(${CLARIM},${0.12 + luz * 0.5})`); g.addColorStop(0.3, `rgba(150,104,48,${0.07 + luz * 0.42})`); g.addColorStop(1, 'rgba(110,76,34,0)');
@@ -175,7 +174,9 @@
 
   /* ---------- Medidas ---------- */
   let voltaFaixa = 0;
-  function refazer() { posicionar(); N = medir(nv); voltaFaixa = 0; if (parado) tudoAceso(); else { lerRolagem(); if (naTela) nave(performance.now()); } }
+  function refazer() {
+    const [a, b, d, m] = [cv, nome, nv, document.querySelector('.momentos')].map(e => e.getBoundingClientRect());
+    fimTexto = parado ? 0 : m.bottom - d.top; posicionar(a, b); N = medir(nv, d); voltaFaixa = 0; if (parado) tudoAceso(); else { lerRolagem(); if (naTela) nave(performance.now()); } }
   let largura = 0;
   addEventListener('resize', () => { if (innerWidth !== largura || innerWidth > 820) { largura = innerWidth; refazer(); } });
   refazer();
@@ -194,7 +195,7 @@
     if (!e.isIntersecting) return;
     prepara.unobserve(e.target); e.target.loading = 'eager'; e.target.decode().catch(() => {});
   }), { rootMargin: '200% 0px' });
-  document.querySelectorAll('.album img,.sombra img,.tela-serie img,.casais img,.vitrine img').forEach(i => prepara.observe(i));
+  document.querySelectorAll('.album img,.maos img,.tela-rep img,.eventos img,.vitrine img').forEach(i => prepara.observe(i));
 
   /* ---------- Vídeos: só carregam o YouTube quando alguém toca ---------- */
   let aberto = null;
@@ -202,7 +203,7 @@
     if (!aberto) return;
     aberto.querySelector('iframe')?.remove();
     aberto.querySelector('.tela button').hidden = false;
-    aberto = null;
+    aberto = null; tocando('');
   }
   function abrir(cartao, id = cartao.dataset.video) {
     fechar();
@@ -217,12 +218,42 @@
   document.querySelectorAll('.cartao .tela button').forEach(b => b.addEventListener('click', () => abrir(b.closest('.cartao'))));
   document.querySelectorAll('.cartao figcaption').forEach(l => l.addEventListener('click', () => abrir(l.closest('.cartao'))));
 
-  // Série em cinco partes
-  const serie = document.querySelector('.tela-serie'), partes = [...document.querySelectorAll('[data-parte]')];
-  const marcar = id => partes.forEach(b => b.setAttribute('aria-pressed', b.dataset.parte === id));
-  serie.dataset.video = partes[0].dataset.parte;
-  serie.querySelector('button').addEventListener('click', () => marcar(serie.dataset.video));
-  partes.forEach(b => b.addEventListener('click', () => { marcar(b.dataset.parte); abrir(serie, b.dataset.parte); }));
+  /* ---------- Repertório: ouvir, escolher e levar para o pedido ---------- */
+  const telaRep = document.querySelector('.tela-rep'), folha = document.getElementById('folha');
+  const ouves = [...document.querySelectorAll('[data-ouve],[data-parte]')], pores = [...document.querySelectorAll('.por')];
+  function tocando(id) { ouves.forEach(b => b.setAttribute('aria-pressed', (b.dataset.ouve || b.dataset.parte) === id)); }
+  ouves.forEach(b => b.addEventListener('click', () => {
+    const id = b.dataset.ouve || b.dataset.parte;
+    if (b.getAttribute('aria-pressed') === 'true') return fechar();
+    const botao = telaRep.querySelector('.tela button'), rotulo = botao.getAttribute('aria-label');
+    botao.setAttribute('aria-label', 'Assistir: ' + (b.dataset.ouve ? b.innerText.trim() : 'Como escolher as músicas, parte ' + b.textContent));
+    abrir(telaRep, id); botao.setAttribute('aria-label', rotulo); tocando(id);
+    telaRep.scrollIntoView({ block: 'nearest', behavior: parado ? 'auto' : 'smooth' });
+  }));
+  pores.forEach(b => b.addEventListener('click', () => {
+    const campo = folha.elements[b.dataset.momento], por = campo.value !== b.dataset.musica;
+    const alvo = b.closest('details').querySelector('summary b');
+    if (por && !parado) {
+      const de = b.parentElement.querySelector('.ouvir > span').getBoundingClientRect(), ate = alvo.getBoundingClientRect(), v = document.createElement('span');
+      v.className = 'voa'; v.textContent = b.dataset.musica; v.style.left = de.left + 'px'; v.style.top = de.top + 'px'; document.body.append(v);
+      const dx = ate.right - v.offsetWidth - de.left, dy = ate.top - de.top;
+      v.animate([{ transform: 'none', opacity: .2 }, { transform: `translate(${dx * .4}px,${dy * .5 - 18}px)`, opacity: 1, offset: .45 }, { transform: `translate(${dx}px,${dy}px)`, opacity: 1 }], { duration: 480, easing: 'cubic-bezier(.4,0,.2,1)' }).onfinish = () => v.remove();
+    }
+    campo.value = por ? b.dataset.musica : ''; tocar(2, .6);
+    setTimeout(escrever, por && !parado ? 440 : 0);
+  }));
+  const minha = document.getElementById('minha-entrada');
+  minha.addEventListener('input', () => { folha.elements['Sua entrada'].value = minha.value; escrever(); });
+  function refletir() {
+    let n = 0;
+    document.querySelectorAll('[data-de]').forEach(b => {
+      const v = folha.elements[b.dataset.de].value.trim(); if (v) n++;
+      b.textContent = v || (b.dataset.de === 'Sua entrada' ? 'a sua música' : 'a escolher'); b.classList.toggle('tem', !!v);
+    });
+    pores.forEach(b => { const sim = folha.elements[b.dataset.momento].value.trim() === b.dataset.musica; b.setAttribute('aria-pressed', sim); b.textContent = sim ? 'No programa' : 'Pôr no programa'; b.setAttribute('aria-label', `${sim ? 'No programa' : 'Pôr no programa'}: ${b.dataset.musica}`); });
+    if (document.activeElement !== minha) minha.value = folha.elements['Sua entrada'].value;
+    document.getElementById('levar').textContent = n ? `Pedir orçamento com ${n === 1 ? '1 música' : n + ' músicas'}` : 'Pedir orçamento';
+  }
 
   /* ---------- Fita: arrastar com o mouse, com embalo ---------- */
   const fita = document.querySelector('.fita');
@@ -259,7 +290,7 @@
 
   /* ---------- Formações: as notas se rearrumam na pauta ---------- */
   const F = JSON.parse(document.getElementById('dados-formacoes').textContent);
-  const SONS = { voz: ['Voz', 0.5], voz2: ['Voz', 1], voz3: ['Voz', 1.5], violino: ['Violino', 1], violino2: ['Violino', 2], sax: ['Sax', 1.5], sanfona: ['Sanfona', 2], teclado: ['Teclado', 3], piano: ['Piano', 3], bateria: ['Bateria', 4], banda: ['Banda', 3.5] };
+  const SONS = { voz: ['Voz', 0.5], voz2: ['Voz', 1], voz3: ['Voz', 1.5], violino: ['Violino', 1], violino2: ['Violino', 2], sax: ['Sax', 1.5], sanfona: ['Sanfona', 2], teclado: ['Teclado', 3], violao: ['Violão', 3], piano: ['Piano', 3], bateria: ['Bateria', 4] };
   const pauta = document.getElementById('pauta'), notas = {};
   for (const [k, [nomeNota, linha]] of Object.entries(SONS)) {
     const n = document.createElement('div'); n.className = 'nota'; n.style.setProperty('--l', linha); n.style.setProperty('--x', 50);
@@ -322,9 +353,53 @@
     addEventListener('scroll', ler, { passive: true }); ler();
   }
 
-  /* ---------- Relatos: máscara que revela ---------- */
-  const olho = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('viu'); olho.unobserve(e.target); } }));
-  if (!parado) document.querySelectorAll('blockquote').forEach(q => olho.observe(q));
+  /* ---------- Casais: o caderno vira a página ---------- */
+  const caderno = document.querySelector('.caderno'), viras = [...caderno.querySelectorAll('.vira')], faces = [...caderno.querySelectorAll('.face')];
+  const idx = [...document.querySelectorAll('.indice button')], virar = document.querySelector('.virar');
+  let pag = 0;
+  function irPara(n, inicio) {
+    const passo = n > pag ? 1 : -1, muda = viras.filter((v, i) => (i < n) !== v.classList.contains('foi'));
+    if (passo < 0) muda.reverse();
+    viras.forEach(v => v.style.removeProperty('--d')); muda.forEach((v, k) => v.style.setProperty('--d', k * .11 + 's'));
+    pag = n; caderno.classList.remove('acena');
+    viras.forEach(v => v.classList.remove('gira')); if (!inicio) void caderno.offsetWidth;
+    viras.forEach((v, i) => { v.classList.toggle('gira', muda.includes(v) && !inicio); v.classList.toggle('foi', i < n); });
+    faces.forEach(f => { const sim = +f.dataset.p === n; f.classList.toggle('atual', sim); f.inert = !sim; });
+    idx.forEach((b, i) => b.setAttribute('aria-pressed', i === n));
+    virar.textContent = n === viras.length ? 'Voltar à primeira' : 'Virar a página';
+    if (inicio) return;
+    const b = idx[n], fila = b.parentElement;
+    if (fila.scrollWidth > fila.clientWidth) fila.scrollTo({ left: b.offsetLeft - 20, behavior: parado ? 'auto' : 'smooth' });
+    tocar(n % 5, .5);
+  }
+  caderno.classList.add('viva'); irPara(0, true);
+  idx.forEach((b, i) => b.addEventListener('click', () => irPara(i)));
+  virar.addEventListener('click', () => irPara(pag === viras.length ? 0 : pag + 1));
+  let dedo = null;
+  caderno.addEventListener('pointerdown', e => { dedo = e.pointerType === 'touch' ? [e.clientX, e.clientY] : null; });
+  addEventListener('pointerup', e => {
+    if (!dedo) return;
+    const dx = e.clientX - dedo[0], dy = e.clientY - dedo[1]; dedo = null;
+    if (Math.abs(dx) < 44 || Math.abs(dx) < Math.abs(dy)) return;
+    const n = pag + (dx < 0 ? 1 : -1); if (n >= 0 && n <= viras.length) irPara(n);
+  });
+  addEventListener('pointercancel', () => { dedo = null; });
+  function aoVer(el, faz, parte) {
+    const o = new IntersectionObserver(([e]) => { if (e.isIntersecting) { o.disconnect(); faz(); } }, { threshold: parte }); o.observe(el);
+  }
+  if (!parado) aoVer(caderno, () => { if (!pag) caderno.classList.add('acena'); }, .6);
+
+  /* ---------- Rodapé: a marca é escrita sobre a pauta, e as cordas respondem ---------- */
+  const assina = document.querySelector('.assina');
+  if (!parado) aoVer(assina, () => {
+    assina.classList.add('escreve');
+    const ls = [...assina.querySelectorAll('.linhas path')], t0 = performance.now();
+    requestAnimationFrame(function treme(t) {
+      const s = (t - t0) / 1000;
+      ls.forEach((l, i) => { const y = 10 + i * 20, a = Math.max(0, s - i * .12); l.setAttribute('d', s > 3 ? `M0 ${y}H1000` : `M0 ${y}Q500 ${y + 26 * Math.exp(-a * 2.2) * Math.sin(a * 34)} 1000 ${y}`); });
+      if (s <= 3) requestAnimationFrame(treme);
+    });
+  }, .5);
 
   /* ---------- Dúvidas: a linha de cada pergunta é uma corda ---------- */
   document.querySelectorAll('.duvidas details').forEach(d => {
@@ -342,7 +417,7 @@
   });
 
   /* ---------- Programa: a mensagem muda com cada escolha ---------- */
-  const folha = document.getElementById('folha'), saidaMsg = document.getElementById('mensagem'), aviso = document.getElementById('aviso-data');
+  const saidaMsg = document.getElementById('mensagem'), aviso = document.getElementById('aviso-data');
   const campoData = folha.elements.data, hoje = new Date();
   const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   campoData.min = iso(hoje);
@@ -354,10 +429,10 @@
     folha.elements.nomes.placeholder = tipo === 'outro' ? 'seu nome ou empresa' : 'os nomes de vocês';
     const data = v('data') ? v('data').split('-').reverse().join('/') : '';
     if (tipo === 'outro') {
-      l.push(`Olá, Harmonium! ${v('nomes') ? `Aqui é ${v('nomes')}. ` : ''}Quero música ao vivo para um evento${v('Evento') ? `: ${v('Evento')}` : ''}.`, '');
+      l.push(`Olá, Harmonium! ${v('nomes') ? `Aqui é ${v('nomes')}. ` : ''}Quero um orçamento de música ao vivo para um evento${v('Evento') ? `: ${v('Evento')}` : ''}.`, '');
       l.push(`Músicas ou estilos: ${v('Músicas') || 'quero sugestões'}`);
     } else {
-      l.push(`Olá, Harmonium! Vamos casar e queremos o grupo na cerimônia${tipo === 'festa' ? ' e na festa' : ''}.`);
+      l.push(`Olá, Harmonium! Vamos casar e queremos um orçamento para a cerimônia${tipo === 'festa' ? ' e a festa' : ''}.`);
       if (v('nomes')) l.push(`Nomes: ${v('nomes')}`);
       const momentos = ['Chegada dos convidados', 'Entrada dos padrinhos', 'Sua entrada', 'Bênção das alianças', 'Saída'];
       if (tipo === 'festa') momentos.push('Na festa');
@@ -367,10 +442,11 @@
       if (prontos.length < momentos.length) l.push(prontos.length ? 'Para os outros momentos, queremos sugestões.' : 'Queremos sugestões de músicas.');
       l.push('');
     }
-    l.push(`Quem toca: ${v('formacao') || (tipo === 'outro' ? 'preciso de ajuda para escolher' : 'queremos ajuda para escolher')}`, `Local: ${v('local') || 'ainda não definido'}`, `Data: ${data || 'ainda não definida'}`, '', data ? 'Vocês têm essa data livre?' : 'Como funciona para reservar?');
+    l.push(`Quem toca: ${v('formacao') || (tipo === 'outro' ? 'preciso de ajuda para escolher' : 'queremos ajuda para escolher')}`, `Local: ${v('local') || 'ainda não definido'}`, `Data: ${data || 'ainda não definida'}`, '', data ? 'Vocês têm essa data livre? Podem mandar o orçamento?' : 'Podem mandar o orçamento e contar como funciona para reservar?');
     const perto = v('data') && v('data') < seisMeses;
     aviso.hidden = !perto;
     aviso.textContent = perto ? 'Faltam menos de 6 meses, o prazo que costumamos pedir. Enviem logo para saber se a data está livre.' : '';
+    refletir();
     return saidaMsg.textContent = l.join('\n');
   }
   folha.addEventListener('input', escrever); folha.addEventListener('change', escrever); escrever();
@@ -382,14 +458,16 @@
   });
 
   /* ---------- Menu do celular e botão do WhatsApp ---------- */
+  const topo = document.querySelector('.topo'), rolar = () => topo.classList.toggle('rolou', scrollY > 80);
+  addEventListener('scroll', rolar, { passive: true }); rolar();
   const menu = document.querySelector('.menu');
   document.querySelector('.abre-menu').addEventListener('click', () => menu.showModal());
   menu.addEventListener('click', e => { if (e.target.closest('a,button')) menu.close(); });
-  const zap = document.querySelector('.zap'), esconde = new Set([abertura]);
-  zap.classList.add('some');
-  const vigia = new IntersectionObserver(es => {
-    es.forEach(e => e.isIntersecting ? esconde.add(e.target) : esconde.delete(e.target));
-    zap.classList.toggle('some', esconde.size > 0);
-  });
-  [abertura, sec, document.getElementById('programa'), document.querySelector('.rodape')].forEach(x => vigia.observe(x));
+  // O botão do WhatsApp nunca some: só troca de cor conforme o fundo que está atrás dele
+  const zap = document.querySelector('.zap'), escuras = new Set();
+  const atras = new IntersectionObserver(es => {
+    es.forEach(e => e.isIntersecting ? escuras.add(e.target) : escuras.delete(e.target));
+    zap.classList.toggle('no-escuro', escuras.size > 0);
+  }, { rootMargin: '-92% 0px -6% 0px' });
+  document.querySelectorAll('[data-escuro]').forEach(x => atras.observe(x));
 })();
