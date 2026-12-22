@@ -85,10 +85,14 @@ button,input,select{font:inherit;color:inherit}
 .zap.no-escuro{background:var(--champanhe);color:var(--tinta);border-color:var(--noite)}
 .zap.no-escuro .ico-zap{fill:var(--tinta)}
 
-/* na primeira tela ele fica redondo, para não cobrir o nome */
+/* no computador ele é redondo e fica na margem, para não cobrir os botões; o nome abre no mouse ou no teclado */
 @media (min-width:821px){
-  body:has(.topo:not(.rolou)) .zap{width:58px;padding:0;justify-content:center}
-  body:has(.topo:not(.rolou)) .zap>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .zap{right:12px;min-width:58px;padding:0 12.5px;gap:0}
+  .zap>span{max-width:0;overflow:hidden;white-space:nowrap;transition:max-width .35s var(--sai),margin .35s var(--sai)}
+  .zap:focus-visible>span{max-width:110px;margin:0 8px 0 10px}
+}
+@media (min-width:821px) and (hover:hover){
+  .zap:hover>span{max-width:110px;margin:0 8px 0 10px}
 }
 
 /* abertura: o violinista sentado sobre o nome */
